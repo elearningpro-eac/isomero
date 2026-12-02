@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ISOMERO - Loading...</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+<style>
+body{font-family:system-ui,sans-serif;background:#0f172a;color:white;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px;text-align:center}
+.box{max-width:480px;width:100%}
+button{width:100%;padding:14px;border:none;border-radius:12px;background:#22c55e;color:white;font-weight:700;font-size:16px;cursor:pointer;margin-top:12px}
+.error{color:#fca5a5;margin-top:10px}
+.small{font-size:13px;opacity:.7}
+</style>
+</head>
+<body>
+<div class="box" id="app">
+<h2>🔒 ISOMERO</h2>
+<p id="status">Checking access...</p>
+</div>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyCAgHa3qAim81fVuAEjy6SDW8C3tEX60jk",
+  authDomain: "isomero-f6887.firebaseapp.com",
+  projectId: "isomero-f6887",
+  storageBucket: "isomero-f6887.firebasestorage.app",
+  messagingSenderId: "669743420568",
+  appId: "1:669743420568:web:3b478914e4cd1525cd2ced",
+  measurementId: "G-0QJZTRLQPG"
+};
+const params = new URLSearchParams(location.search);
+const encFile = params.get('file') || 'unit.enc';
+async function getFileKeyFromFirebase() {
+  const url = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/config/secret`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('Cannot read Firebase config. Check Firestore Rules.');
+  const data = await res.json();
+  if (!data.fields || !data.fields.fileKey) throw new Error('Key not found');
+  return data.fields.fileKey.stringValue;
+}
+async function loadAndDecrypt() {
+  try {
+    document.getElementById('status').textContent = 'Getting key from Firebase...';
+    const fileKey = await getFileKeyFromFirebase();
+    document.getElementById('status').textContent = 'Downloading encrypted file...';
+    const res = await fetch(encFile);
+    if (!res.ok) throw new Error('Encrypted file not found: ' + encFile);
+    const encrypted = await res.text();
+    document.getElementById('status').textContent = 'Decrypting...';
+    const decrypted = CryptoJS.AES.decrypt(encrypted, fileKey).toString(CryptoJS.enc.Utf8);
+    if (!decrypted) throw new Error('Wrong key or corrupted file');
+    document.open();
+    document.write(decrypted);
+    document.close();
+  } catch (e) {
+    document.getElementById('app').innerHTML = `
+      <h2>🔒 ISOMERO Locked</h2>
+      <p>Cannot open this file.</p>
+      <p class="error">${e.message}</p>
+      <p class="small">File: ${encFile}</p>
+      <button onclick="location.reload()">Try Again</button>
+    `;
+  }
+}
+loadAndDecrypt();
+</script>
+</body>
+</html>
